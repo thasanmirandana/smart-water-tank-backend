@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Device {
+  id                     String               @id @default(uuid())
+  deviceId               String               @unique
+  name                   String               @default("Water Tank")
+  location               String               @default("Main Tank")
+  tankHeightCm           Float                @default(100.0)
+  minDistanceCm          Float                @default(5.0)
+  maxDistanceCm          Float                @default(100.0)
+  status                 String               @default("OFFLINE")
+  lastSeenAt             DateTime?
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+
+  readings               SensorReading[]
+  configuration          DeviceConfiguration?
+  logs                   SystemLog[]
+
+  @@map("devices")
+}
+
+model SensorReading {
+  id          String   @id @default(uuid())
+  deviceId    String
+  device      Device   @relation(fields: [deviceId], references: [deviceId], onDelete: Cascade)
+  timestamp   DateTime @default(now())
+  distance    Float
+  waterLevel  Float
+  flowRate    Float
+  temperature Float
+  humidity    Float
+  status      String   @default("NORMAL")
+  createdAt   DateTime @default(now())
+
+  @@index([deviceId])
+  @@index([timestamp])
+  @@index([deviceId, timestamp])
+  @@map("sensor_readings")
+}
+
+model SystemLog {
+  id        String   @id @default(uuid())
+  deviceId  String?
+  device    Device?  @relation(fields: [deviceId], references: [deviceId], onDelete: SetNull)
+  level     String   // INFO, WARN, ERROR, DEBUG
+  eventType String   // MQTT_CONNECTED, MQTT_DISCONNECTED, SENSOR_DATA_RECEIVED, SENSOR_DATA_REJECTED, DATABASE_ERROR, DEVICE_OFFLINE, DEVICE_ONLINE, CONFIG_UPDATED, ALERT_TRIGGERED
+  message   String
+  metadata  Json?
+  timestamp DateTime @default(now())
+
+  @@index([deviceId])
+  @@index([eventType])
+  @@index([timestamp])
+  @@map("system_logs")
+}
+
+model DeviceConfiguration {
+  id                     String   @id @default(uuid())
+  deviceId               String   @unique
+  device                 Device   @relation(fields: [deviceId], references: [deviceId], onDelete: Cascade)
+  lowWaterThreshold      Float    @default(20.0)
+  highWaterThreshold     Float    @default(90.0)
+  publishIntervalSeconds Int      @default(10)
+  updatedAt              DateTime @updatedAt
+
+  @@map("device_configurations")
+}
